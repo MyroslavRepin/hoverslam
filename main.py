@@ -1,19 +1,25 @@
-from blessed import Terminal
 import time
+
 import pyfiglet
+from blessed import Terminal
 
 term = Terminal()
 banner = pyfiglet.figlet_format("SYSTEM READY", font="small")
 lines = banner.splitlines()
 
 g = 9.81
-dt = 1 / 30 # Time of each frame
+dt = 1 / 30  # Time of each frame
 
-mass = 1000 # kg
-max_thrust = 3 # g
-throttle = 0
+dry_mass = 400
+fuel_mass = 600
+
+
+mass = 1000  # kg
+max_thrust = 30000  # N
+throttle = 0  # up to 1
 throttle_change = 0.1
 throttle_message = "░" * 10
+
 fuel_message = "█" * 10
 max_landing_v = 10
 state = "playing"
@@ -21,7 +27,7 @@ state = "playing"
 message = ""
 message_timer = 0
 
-fuel_cons = 14
+fuel_cons = 14  # Fuel consumption rate
 fuel = 100
 fuel_steps = []
 for i in range(10):
@@ -47,15 +53,23 @@ def draw_box(text, color, side_padding=11, vertical_padding=1):
 
     text_box_lines = []
     for line in text_lines:
-        text_box_lines.append("│" + " " * side_padding + line.center(longest) + " " * side_padding + "│")
+        text_box_lines.append(
+            "│" + " " * side_padding + line.center(longest) + " " * side_padding + "│"
+        )
 
-    box_lines = ([top_border] + [empty_line] * vertical_padding + text_box_lines
-                 + [empty_line] * vertical_padding + [bottom_border])
+    box_lines = (
+        [top_border]
+        + [empty_line] * vertical_padding
+        + text_box_lines
+        + [empty_line] * vertical_padding
+        + [bottom_border]
+    )
 
     out = ""
     for i, line in enumerate(box_lines):
         out += term.move_xy(box_left, box_top + i) + color(line)
     return out
+
 
 with term.fullscreen(), term.cbreak(), term.hidden_cursor():
     x = term.width // 2
@@ -79,12 +93,16 @@ with term.fullscreen(), term.cbreak(), term.hidden_cursor():
 
         for i, line in enumerate(lines):
             frame += term.move_xy(x0, y0 + i) + term.bold_cyan(line)
-        frame += term.move_xy(0, y0 + len(lines) + 1) + term.bright_black(term.center("land a rocket using *real physics"))
-        frame += term.move_xy(0, y0 + len(lines) + 3) + term.bold_cyan(term.center("< Press any key to start playing >"))
+        frame += term.move_xy(0, y0 + len(lines) + 1) + term.bright_black(
+            term.center("land a rocket using *real physics")
+        )
+        frame += term.move_xy(0, y0 + len(lines) + 3) + term.bold_cyan(
+            term.center("< Press any key to start playing >")
+        )
 
         print(frame, end="", flush=True)
         key = term.inkey(timeout=dt)
-        if key == 'q':
+        if key == "q":
             exit()
         if key:
             break
@@ -100,10 +118,9 @@ with term.fullscreen(), term.cbreak(), term.hidden_cursor():
         fuel = 100
         state = "playing"
 
-
     while True:
         frame_start = time.monotonic()
-        bottom = term.height -1
+        bottom = term.height - 1
         ground_row = bottom - 2
 
         # Drawing frame
@@ -138,20 +155,23 @@ with term.fullscreen(), term.cbreak(), term.hidden_cursor():
         ]
         frame += term.move_xy(0, bottom) + " ".join(hud)
 
-
-
         frame += term.move_xy(0, bottom)
-        frame += term.move_xy(0, bottom-1) + term.bold_cyan('_'*term.width)
+        frame += term.move_xy(0, bottom - 1) + term.bold_cyan("_" * term.width)
 
         if state == "landed":
-            frame += draw_box(f"Landing\nImpact velocity: {v:.2f}\nFuel left: {fuel:.1f}", term.bold_cyan)
+            frame += draw_box(
+                f"Landing\nImpact velocity: {v:.2f}\nFuel left: {fuel:.1f}",
+                term.bold_cyan,
+            )
         if state == "out_of_bound":
-            frame += term.move_xy(0, term.height // 2) + term.green(term.center("Out of bound"))
+            frame += term.move_xy(0, term.height // 2) + term.green(
+                term.center("Out of bound")
+            )
             key = term.inkey(timeout=2)
             restart()
         if state == "crashed":
-            #frame += term.move_xy(0, term.height // 2) + term.bold_red(term.center("You crashed"))
-            #frame += term.move_xy(0, term.height // 2 + 2) + term.red(term.center(f"Velocity: {v:.2f}"))
+            # frame += term.move_xy(0, term.height // 2) + term.bold_red(term.center("You crashed"))
+            # frame += term.move_xy(0, term.height // 2 + 2) + term.red(term.center(f"Velocity: {v:.2f}"))
 
             frame += draw_box(f"Crashed\nImpact velocity: {v:.2f}", term.bold_red)
             print(frame, flush=True, end=" ")
@@ -159,7 +179,7 @@ with term.fullscreen(), term.cbreak(), term.hidden_cursor():
             restart()
 
         # Landing pad
-        frame += term.move_xy(10, bottom-1) + term.bold_cyan("/▀▀▀▀▀\\")
+        frame += term.move_xy(10, bottom - 1) + term.bold_cyan("/▀▀▀▀▀\\")
 
         # Rocket
         frame += term.move_xy(x, ground_row - round(alt)) + term.yellow("#")
@@ -175,8 +195,10 @@ with term.fullscreen(), term.cbreak(), term.hidden_cursor():
             x = term.width // 2
             restart()
         if state == "playing":
-            if key == "a": x -= 1
-            if key == "d": x += 1
+            if key == "a":
+                x -= 1
+            if key == "d":
+                x += 1
             if key == "w":
                 throttle += throttle_change
                 if "░" in throttle_message:
@@ -197,13 +219,13 @@ with term.fullscreen(), term.cbreak(), term.hidden_cursor():
 
             # Physics
             fuel -= fuel_cons * throttle * dt
-
-            a_t = throttle * max_thrust * g
-            a_net = a_t - g
+            mass_wet = dry_mass + (fuel / 100) * fuel_mass
+            f_t = throttle * max_thrust
+            f_g = mass_wet * g
+            f_net = f_t - f_g
+            a_net = f_net / mass_wet
             v += a_net * dt
-            alt += v*dt
-
-            f_g = mass*g
+            alt += v * dt
 
             if message_timer > 0:
                 message_timer -= dt
@@ -214,7 +236,7 @@ with term.fullscreen(), term.cbreak(), term.hidden_cursor():
                 throttle_message = ""
 
             # Landing on pad
-            if round(alt) <= 0: # TODO: adjust landing trigger
+            if round(alt) <= 0:  # TODO: adjust landing trigger
                 if 10 <= x <= 15:
                     if abs(v) <= max_landing_v:
                         state = "landed"
