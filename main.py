@@ -1,3 +1,4 @@
+import math
 import time
 
 import pyfiglet
@@ -13,6 +14,10 @@ dt = 1 / 30  # Time of each frame
 dry_mass = 400
 fuel_mass = 600
 
+angle = 90  # Normal position
+angle_change = 1  # deg
+
+f_x = 0
 
 mass = 1000  # kg
 max_thrust = 30000  # N
@@ -75,6 +80,7 @@ with term.fullscreen(), term.cbreak(), term.hidden_cursor():
     x = term.width // 2
     alt = term.height - 4
     v = 0.0
+    vx = 0.0
 
     # Welcome screen
     welcome_screen = True
@@ -108,12 +114,24 @@ with term.fullscreen(), term.cbreak(), term.hidden_cursor():
             break
 
     def restart():
-        global message_timer, throttle_message, x, alt, v, throttle, fuel, state
+        global \
+            message_timer, \
+            throttle_message, \
+            x, \
+            vx, \
+            angle, \
+            alt, \
+            v, \
+            throttle, \
+            fuel, \
+            state
         throttle_message = "░" * 10
         message_timer = 2
         x = term.width // 2
         alt = term.height - 4
         v = 0.0
+        vx = 0.0
+        angle = 90
         throttle = 0.0
         fuel = 100
         state = "playing"
@@ -149,6 +167,8 @@ with term.fullscreen(), term.cbreak(), term.hidden_cursor():
             term.bold_cyan("HOVERSLAM"),
             velocity_color(f"v={v:5.2f}"),
             term.bold_cyan(f"altitude: {alt:.2f}"),
+            term.bold_cyan(f"Angle: {angle:.1f}"),
+            term.bold_cyan(f"F_x: {f_x:.1f}"),
             term.bold_cyan("q - exit r - restart."),
             term.bold_cyan(f"Throttle: {throttle_message}"),
             fuel_color(f"Fuel: {fuel_message}"),
@@ -160,7 +180,7 @@ with term.fullscreen(), term.cbreak(), term.hidden_cursor():
 
         if state == "landed":
             frame += draw_box(
-                f"Landing\nImpact velocity: {v:.2f}\nFuel left: {fuel:.1f}",
+                f"Landing\nImpact velocity: {v:.2f}\nFuel left: {fuel:.1f}%",
                 term.bold_cyan,
             )
         if state == "out_of_bound":
@@ -182,7 +202,7 @@ with term.fullscreen(), term.cbreak(), term.hidden_cursor():
         frame += term.move_xy(10, bottom - 1) + term.bold_cyan("/▀▀▀▀▀\\")
 
         # Rocket
-        frame += term.move_xy(x, ground_row - round(alt)) + term.yellow("#")
+        frame += term.move_xy(round(x), ground_row - round(alt)) + term.yellow("#")
         frame += term.move_xy(0, 1) + term.bold_cyan(message)
         print(frame, end="", flush=True)
 
@@ -196,9 +216,9 @@ with term.fullscreen(), term.cbreak(), term.hidden_cursor():
             restart()
         if state == "playing":
             if key == "a":
-                x -= 1
+                angle += angle_change
             if key == "d":
-                x += 1
+                angle -= angle_change
             if key == "w":
                 throttle += throttle_change
                 if "░" in throttle_message:
@@ -220,12 +240,20 @@ with term.fullscreen(), term.cbreak(), term.hidden_cursor():
             # Physics
             fuel -= fuel_cons * throttle * dt
             mass_wet = dry_mass + (fuel / 100) * fuel_mass
+
             f_t = throttle * max_thrust
+            f_y = f_t * math.sin(math.radians(angle))
+            f_x = f_t * math.cos(math.radians(angle))
             f_g = mass_wet * g
-            f_net = f_t - f_g
+            f_net = f_y - f_g
             a_net = f_net / mass_wet
+
             v += a_net * dt
             alt += v * dt
+
+            a_x = f_x / mass_wet
+            vx += a_x * dt
+            x += vx * dt
 
             if message_timer > 0:
                 message_timer -= dt
@@ -236,7 +264,7 @@ with term.fullscreen(), term.cbreak(), term.hidden_cursor():
                 throttle_message = ""
 
             # Landing on pad
-            if round(alt) <= 0:  # TODO: adjust landing trigger
+            if round(alt) <= 0:
                 if 10 <= x <= 15:
                     if abs(v) <= max_landing_v:
                         state = "landed"
