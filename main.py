@@ -4,6 +4,8 @@ import time
 import pyfiglet
 from blessed import Terminal
 
+from src.physics import PhysicsEngine
+
 term = Terminal()
 banner = pyfiglet.figlet_format("SYSTEM READY", font="small")
 lines = banner.splitlines()
@@ -11,16 +13,17 @@ lines = banner.splitlines()
 g = 9.81
 dt = 1 / 30  # Time of each frame
 
-dry_mass = 400
+mass_dry = 400
 fuel_mass = 600
 
 angle = 90  # Normal position
 angle_change = 1  # deg
 
 f_x = 0
+p_x = 0
 
 mass = 1000  # kg
-max_thrust = 30000  # N
+max_thrust = 10000  # N
 throttle = 0  # up to 1
 throttle_change = 0.1
 throttle_message = "░" * 10
@@ -136,6 +139,10 @@ with term.fullscreen(), term.cbreak(), term.hidden_cursor():
         fuel = 100
         state = "playing"
 
+    rocket = PhysicsEngine(
+        fuel=fuel, angle=angle, mass_dry=mass_dry, max_thrust=max_thrust
+    )
+
     while True:
         frame_start = time.monotonic()
         bottom = term.height - 1
@@ -167,8 +174,9 @@ with term.fullscreen(), term.cbreak(), term.hidden_cursor():
             term.bold_cyan("HOVERSLAM"),
             velocity_color(f"v={v:5.2f}"),
             term.bold_cyan(f"altitude: {alt:.2f}"),
-            term.bold_cyan(f"Angle: {angle:.1f}"),
+            term.bold_cyan(f"Angle: {-(angle - 90):.1f}"),
             term.bold_cyan(f"F_x: {f_x:.1f}"),
+            term.cyan(f"p_x: {p_x:.2f}"),
             term.bold_cyan("q - exit r - restart."),
             term.bold_cyan(f"Throttle: {throttle_message}"),
             fuel_color(f"Fuel: {fuel_message}"),
@@ -239,17 +247,22 @@ with term.fullscreen(), term.cbreak(), term.hidden_cursor():
 
             # Physics
             fuel -= fuel_cons * throttle * dt
-            mass_wet = dry_mass + (fuel / 100) * fuel_mass
+            mass_wet = rocket.mass_wet
 
             f_t = throttle * max_thrust
             f_y = f_t * math.sin(math.radians(angle))
             f_x = f_t * math.cos(math.radians(angle))
+
             f_g = mass_wet * g
             f_net = f_y - f_g
             a_net = f_net / mass_wet
 
             v += a_net * dt
             alt += v * dt
+
+            p_x = mass_wet * vx
+
+            f_netx = f_x - p_x
 
             a_x = f_x / mass_wet
             vx += a_x * dt
