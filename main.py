@@ -1,4 +1,5 @@
 import math
+import random
 import time
 
 import pyfiglet
@@ -35,7 +36,7 @@ state = "playing"
 message = ""
 message_timer = 0
 
-fuel_cons = 14  # Fuel consumption rate
+fuel_cons = 8  # Fuel consumption rate
 fuel = 100
 fuel_steps = []
 for i in range(10):
@@ -80,7 +81,7 @@ def draw_box(text, color, side_padding=11, vertical_padding=1):
 
 
 with term.fullscreen(), term.cbreak(), term.hidden_cursor():
-    x = term.width // 2
+    x = random.randint(0, term.width)
     alt = term.height - 4
     v = 0.0
     vx = 0.0
@@ -130,7 +131,8 @@ with term.fullscreen(), term.cbreak(), term.hidden_cursor():
             state
         throttle_message = "░" * 10
         message_timer = 2
-        x = term.width // 2
+
+        x = random.randint(0, term.width)
         alt = term.height - 4
         v = 0.0
         vx = 0.0
@@ -138,10 +140,6 @@ with term.fullscreen(), term.cbreak(), term.hidden_cursor():
         throttle = 0.0
         fuel = 100
         state = "playing"
-
-    rocket = PhysicsEngine(
-        fuel=fuel, angle=angle, mass_dry=mass_dry, max_thrust=max_thrust
-    )
 
     while True:
         frame_start = time.monotonic()
@@ -223,6 +221,9 @@ with term.fullscreen(), term.cbreak(), term.hidden_cursor():
             x = term.width // 2
             restart()
         if state == "playing":
+            if key == "x":
+                throttle = 0
+                throttle_message = "░" * 10
             if key == "a":
                 angle += angle_change
             if key == "d":
@@ -247,7 +248,7 @@ with term.fullscreen(), term.cbreak(), term.hidden_cursor():
 
             # Physics
             fuel -= fuel_cons * throttle * dt
-            mass_wet = rocket.mass_wet
+            mass_wet = mass_dry + fuel
 
             f_t = throttle * max_thrust
             f_y = f_t * math.sin(math.radians(angle))
@@ -279,7 +280,7 @@ with term.fullscreen(), term.cbreak(), term.hidden_cursor():
             # Landing on pad
             if round(alt) <= 0:
                 if 10 <= x <= 15:
-                    if abs(v) <= max_landing_v:
+                    if abs(v) <= max_landing_v and round(angle) <= 5:
                         state = "landed"
                     else:
                         state = "crashed"

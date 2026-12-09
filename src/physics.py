@@ -2,7 +2,7 @@ class PhysicsEngine:
     def __init__(self, fuel, angle, mass_dry, max_thrust):
         self.fuel = fuel
         self.mass_dry = mass_dry
-        self.throttle = 0
+        self.throttle
         self.max_thrust = max_thrust
         self.angle = angle
         self.x = 0
