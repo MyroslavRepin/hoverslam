@@ -6,6 +6,7 @@ import pyfiglet
 from blessed import Terminal
 
 from src.physics import PhysicsEngine
+from src.tui import draw_box
 
 term = Terminal()
 banner = pyfiglet.figlet_format("SYSTEM READY", font="small")
@@ -41,43 +42,6 @@ fuel = 100
 fuel_steps = []
 for i in range(10):
     fuel_steps.append(i)
-
-
-def draw_box(text, color, side_padding=11, vertical_padding=1):
-    text_lines = text.split("\n")
-
-    longest = 0
-    for line in text_lines:
-        if len(line) > longest:
-            longest = len(line)
-
-    box_width = longest + 2 + 2 * side_padding
-    box_height = 2 + len(text_lines) + 2 * vertical_padding
-    box_left = (term.width - box_width) // 2
-    box_top = (term.height - box_height) // 2
-
-    top_border = "┌" + "─" * (box_width - 2) + "┐"
-    empty_line = "│" + " " * (box_width - 2) + "│"
-    bottom_border = "└" + "─" * (box_width - 2) + "┘"
-
-    text_box_lines = []
-    for line in text_lines:
-        text_box_lines.append(
-            "│" + " " * side_padding + line.center(longest) + " " * side_padding + "│"
-        )
-
-    box_lines = (
-        [top_border]
-        + [empty_line] * vertical_padding
-        + text_box_lines
-        + [empty_line] * vertical_padding
-        + [bottom_border]
-    )
-
-    out = ""
-    for i, line in enumerate(box_lines):
-        out += term.move_xy(box_left, box_top + i) + color(line)
-    return out
 
 
 with term.fullscreen(), term.cbreak(), term.hidden_cursor():
@@ -141,14 +105,8 @@ with term.fullscreen(), term.cbreak(), term.hidden_cursor():
         fuel = 100
         state = "playing"
 
-    while True:
-        frame_start = time.monotonic()
-        bottom = term.height - 1
-        ground_row = bottom - 2
-
-        # Drawing frame
-        frame = term.home + term.clear
-
+    def fuel_coloring():
+        global fuel_message, fuel_color, velocity_color
         fuel_message = ""
         if fuel > 50:
             fuel_color = term.bold_cyan
@@ -167,7 +125,16 @@ with term.fullscreen(), term.cbreak(), term.hidden_cursor():
                 fuel_message += "█"
             else:
                 fuel_message += "░"
+
+    while True:
+        frame_start = time.monotonic()
+        bottom = term.height - 1
+        ground_row = bottom - 2
+
+        # Drawing frame
+        frame = term.home + term.clear
         # HUD
+        fuel_coloring()
         hud = [
             term.bold_cyan("HOVERSLAM"),
             velocity_color(f"v={v:5.2f}"),
@@ -186,8 +153,9 @@ with term.fullscreen(), term.cbreak(), term.hidden_cursor():
 
         if state == "landed":
             frame += draw_box(
-                f"Landing\nImpact velocity: {v:.2f}\nFuel left: {fuel:.1f}%",
-                term.bold_cyan,
+                term,
+                text=f"Landing\nImpact velocity: {v:.2f}\nFuel left: {fuel:.1f}%",
+                color=term.bold_cyan,
             )
         if state == "out_of_bound":
             frame += term.move_xy(0, term.height // 2) + term.green(
@@ -199,7 +167,11 @@ with term.fullscreen(), term.cbreak(), term.hidden_cursor():
             # frame += term.move_xy(0, term.height // 2) + term.bold_red(term.center("You crashed"))
             # frame += term.move_xy(0, term.height // 2 + 2) + term.red(term.center(f"Velocity: {v:.2f}"))
 
-            frame += draw_box(f"Crashed\nImpact velocity: {v:.2f}", term.bold_red)
+            frame += draw_box(
+                text=f"Crashed\nImpact velocity: {v:.2f}",
+                term=term,
+                color=term.bold_red,
+            )
             print(frame, flush=True, end=" ")
             key = term.inkey(timeout=2)
             restart()
